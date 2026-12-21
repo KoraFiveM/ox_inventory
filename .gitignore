@@ -1,2 +1,4 @@
+# Links created by kora_inventory on every start; never committed.
 /web/images/*
 !/web/images/.gitkeep
+/.kora_image_links.json

@@ -1,34 +1,44 @@
-# ox_inventory (Kora compatibility shim)
+# Kora ox_inventory Image Compatibility
 
-Kora compatibility shim for scripts that expect `ox_inventory` item images. It serves image paths for `kora_inventory` and is **not** ox_inventory or an inventory implementation.
+This is an image-path stub for Kora Inventory. It is **not** ox_inventory, holds no images in Git and runs no code.
 
-It serves item artwork at:
+Legacy NUI code often loads item artwork straight from:
 
 ```text
-nui://ox_inventory/web/images/<image>
+nui://ox_inventory/web/images/<item>.png
 ```
 
-When started with Kora Inventory, its one-time sync copies artwork from `kora_inventory/images/` into this resource's `web/images/` folder. The generated images are ignored by Git and are not committed here.
+FiveM serves a `nui://` URL from the running resource with that exact folder name, so the files have to exist inside a resource called `ox_inventory`. Instead of a second copy of every image, kora_inventory fills `web/images/` with **links** to its own artwork each time it starts, and then starts this resource itself.
 
-The Kora qb-inventory image shim links `qb-inventory/html/images` to this resource's `web/images`, so both legacy URLs share this one compatibility copy.
+## Install
 
-## Requirements and installation
+1. Put this repository in your resources as a folder named exactly `ox_inventory`. Any category or nesting works (`[compat]/ox_inventory`, `[inventory]/stubs/ox_inventory`, ...): the links are worked out from where FXServer finds both resources. Do not run the real ox_inventory at the same time.
+2. Add this line to `server.cfg`. It must be in the config file (it is refused once the server has finished starting):
 
-Requires `kora_inventory`. Only needed when legacy scripts reference `nui://ox_inventory/...` images; the Kora installer / txAdmin recipe handles it. Manually:
+   ```cfg
+   add_filesystem_permission kora_inventory write ox_inventory
+   ```
 
-1. Place this repository in your resources directory as `ox_inventory` (for example, under `[compat]`). Do not run the real ox_inventory resource at the same time.
-2. Ensure this resource and `kora_inventory` are started. The sync waits for Kora Inventory, copies the current images, refreshes the resource packfile, and restarts this resource once if files were copied.
-3. Keep this resource running so clients can load the NUI image URL.
-4. After the first sync finishes, refresh and restart `qb-inventory` (or restart the server) so its packfile picks up the linked files.
+   FXServer only lets a resource write into its own folder; this lets kora_inventory create the links here, and nothing else.
+3. Start kora_inventory as usual. You do not need to `ensure ox_inventory`; kora_inventory starts it. An existing `ensure ox_inventory` or `ensure [compat]` line is harmless.
 
-If the server restricts resource command execution, allow this resource to run `refresh` and `restart` in `server.cfg`:
+Requires a kora_inventory build that includes `server/compat/image_links.js`.
 
-```cfg
-add_ace resource.ox_inventory command.refresh allow
-add_ace resource.ox_inventory command.restart allow
-```
+## What gets linked
 
-The sync runs once per resource start. Restart `ox_inventory` after adding or changing files in `kora_inventory/images/`, then refresh and restart `qb-inventory`.
+`<item name>.png` for every item, pointing at the artwork kora_inventory's own UI shows for that item (from `kora_inventory/images/`, the only copy of the artwork). That may be a `.webp` file behind a `.png` name; the browser picks the decoder from the file's contents. Nothing else is linked, because FXServer sends a link's bytes to players under every name it has.
+
+Files you put in `web/images/` yourself are never overwritten or removed. Links are symbolic links; on Windows without the symlink privilege (Developer Mode or administrator) hard links are used instead, which need both resources on the same drive.
+
+## Restarting
+
+- After adding or changing images in `kora_inventory/images/`, run `restart kora_inventory`. It re-links and restarts this resource.
+- Do not `restart ox_inventory` or `ensure ox_inventory` from the console or txAdmin. kora_inventory `provide`s the name `ox_inventory`, so FXServer resolves the *start* half of those commands to kora_inventory and this resource stays stopped. kora_inventory logs `image_links.stub_stopped` when that happens; `restart kora_inventory` brings it back.
+
+## Troubleshooting
+
+- `image_links.permission_missing` in the kora_inventory log: the `add_filesystem_permission` line above is missing from `server.cfg`.
+- Images still 404: check that kora_inventory logged `image_links.synced` for `ox_inventory`, and that this folder is named exactly `ox_inventory`.
 
 ## Licence
 
